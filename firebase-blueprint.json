@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Grade 6 student profile, learning goal, and homework reminder schedule",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated user UID" },
+        "displayName": { "type": "string", "description": "Student display name" },
+        "targetGoal": { "type": "string", "description": "Personal study goal for Grade 6" },
+        "weeklyTargetMinutes": { "type": "integer", "description": "Weekly self-study target in minutes" },
+        "reminderEnabled": { "type": "boolean", "description": "Whether daily homework reminders are enabled" },
+        "reminderHour": { "type": "integer", "description": "Reminder hour (0-23)" },
+        "reminderMinute": { "type": "integer", "description": "Reminder minute (0-59)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "displayName", "targetGoal", "weeklyTargetMinutes", "reminderEnabled", "reminderHour", "reminderMinute", "createdAt", "updatedAt"]
+    },
+    "TimetableSlot": {
+      "title": "TimetableSlot",
+      "description": "A single class period in the student's weekly Grade 6 timetable",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated user UID" },
+        "dayOfWeek": { "type": "integer", "description": "Day of week (2=Monday .. 8=Sunday)" },
+        "period": { "type": "integer", "description": "Class period number (1-12)" },
+        "startTime": { "type": "string", "description": "Start time HH:mm" },
+        "endTime": { "type": "string", "description": "End time HH:mm" },
+        "subject": { "type": "string", "description": "Subject name" },
+        "topicNote": { "type": "string", "description": "Optional topic or room note" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "dayOfWeek", "period", "startTime", "endTime", "subject", "topicNote", "createdAt", "updatedAt"]
+    },
+    "HomeworkTask": {
+      "title": "HomeworkTask",
+      "description": "Homework task with due date, priority, and reminder tracking",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated user UID" },
+        "subject": { "type": "string", "description": "Subject name" },
+        "title": { "type": "string", "description": "Homework title" },
+        "description": { "type": "string", "description": "Homework details or instructions" },
+        "dueDateLabel": { "type": "string", "description": "Human-readable due date label" },
+        "dueEpochMs": { "type": "integer", "description": "Due timestamp in epoch milliseconds" },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"], "description": "Task priority" },
+        "completed": { "type": "boolean", "description": "Completion state" },
+        "reminderScheduled": { "type": "boolean", "description": "Whether local notification reminder is scheduled" },
+        "estimatedMinutes": { "type": "integer", "description": "Estimated minutes to finish" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "subject", "title", "description", "dueDateLabel", "dueEpochMs", "priority", "completed", "reminderScheduled", "estimatedMinutes", "createdAt", "updatedAt"]
+    },
+    "StudyLog": {
+      "title": "StudyLog",
+      "description": "Study activity and competency score record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated user UID" },
+        "subject": { "type": "string", "description": "Subject name" },
+        "activityType": { "type": "string", "enum": ["LESSON", "QUIZ", "HOMEWORK", "SELF_STUDY"], "description": "Type of study activity" },
+        "title": { "type": "string", "description": "Activity description" },
+        "scorePercent": { "type": "integer", "description": "Competency score percentage 0-100" },
+        "durationMinutes": { "type": "integer", "description": "Minutes studied" },
+        "dateKey": { "type": "string", "description": "Date string yyyy-MM-dd" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "subject", "activityType", "title", "scorePercent", "durationMinutes", "dateKey", "createdAt", "updatedAt"]
+    },
+    "StudyMaterial": {
+      "title": "StudyMaterial",
+      "description": "Synthesized Grade 6 lecture, recommended resource, or practice quiz",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated user UID" },
+        "subject": { "type": "string", "description": "Subject name" },
+        "materialType": { "type": "string", "enum": ["LECTURE", "QUIZ", "RESOURCE"], "description": "Material category" },
+        "title": { "type": "string", "description": "Title of lecture, resource, or quiz" },
+        "summary": { "type": "string", "description": "Short summary" },
+        "contentBody": { "type": "string", "description": "Detailed study notes or lecture content" },
+        "quizQuestions": { "type": "array", "description": "Bounded list of MCQ maps for QUIZ items" },
+        "difficulty": { "type": "string", "enum": ["CO_BAN", "KHA", "NANG_CAO"], "description": "Difficulty level" },
+        "targetGoalTag": { "type": "string", "description": "Goal tag aligned with student profile" },
+        "lastScorePercent": { "type": "integer", "description": "Most recent quiz score (-1 if unattempted)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "subject", "materialType", "title", "summary", "contentBody", "quizQuestions", "difficulty", "targetGoalTag", "lastScorePercent", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "24/7 AI tutor conversation message",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated user UID" },
+        "sender": { "type": "string", "enum": ["USER", "TUTOR"], "description": "Message author role" },
+        "subjectTag": { "type": "string", "description": "Optional subject context" },
+        "text": { "type": "string", "description": "Message text content" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "sender", "subjectTag", "text", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Per-student profile, study goal, and reminder settings"
+    },
+    "/users/{userId}/timetable/{slotId}": {
+      "schema": { "$ref": "#/entities/TimetableSlot" },
+      "description": "Weekly timetable slots uploaded or created by the student"
+    },
+    "/users/{userId}/homework/{homeworkId}": {
+      "schema": { "$ref": "#/entities/HomeworkTask" },
+      "description": "Student homework items and reminder flags"
+    },
+    "/users/{userId}/studyLogs/{logId}": {
+      "schema": { "$ref": "#/entities/StudyLog" },
+      "description": "Student study session logs and competency scores"
+    },
+    "/users/{userId}/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/StudyMaterial" },
+      "description": "AI-synthesized lectures, practice quizzes, and recommended materials"
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "24/7 AI tutor chat messages"
+    }
+  }
+}

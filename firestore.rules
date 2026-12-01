@@ -1,0 +1,251 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestampsOnCreate(data) {
+      return data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidTimestampsOnUpdate(data, oldData) {
+      return data.createdAt == oldData.createdAt &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // --- ENTITY VALIDATORS ---
+    function isValidStudentProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.targetGoal is string && data.targetGoal.size() >= 1 && data.targetGoal.size() <= 120 &&
+             data.weeklyTargetMinutes is int && data.weeklyTargetMinutes >= 30 && data.weeklyTargetMinutes <= 2400 &&
+             data.reminderEnabled is bool &&
+             data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23 &&
+             data.reminderMinute is int && data.reminderMinute >= 0 && data.reminderMinute <= 59;
+    }
+
+    function isValidTimetableSlot(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.dayOfWeek is int && data.dayOfWeek >= 2 && data.dayOfWeek <= 8 &&
+             data.period is int && data.period >= 1 && data.period <= 12 &&
+             data.startTime is string && data.startTime.size() >= 1 && data.startTime.size() <= 10 &&
+             data.endTime is string && data.endTime.size() >= 1 && data.endTime.size() <= 10 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+             data.topicNote is string && data.topicNote.size() <= 200;
+    }
+
+    function isValidHomeworkTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.dueDateLabel is string && data.dueDateLabel.size() >= 1 && data.dueDateLabel.size() <= 40 &&
+             data.dueEpochMs is int && data.dueEpochMs >= 0 &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.completed is bool &&
+             data.reminderScheduled is bool &&
+             data.estimatedMinutes is int && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 300;
+    }
+
+    function isValidStudyLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+             data.activityType in ['LESSON', 'QUIZ', 'HOMEWORK', 'SELF_STUDY'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 300 &&
+             data.dateKey is string && data.dateKey.size() >= 1 && data.dateKey.size() <= 20;
+    }
+
+    function isValidStudyMaterial(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+             data.materialType in ['LECTURE', 'QUIZ', 'RESOURCE'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.summary is string && data.summary.size() <= 500 &&
+             data.contentBody is string && data.contentBody.size() <= 20000 &&
+             data.quizQuestions is list && data.quizQuestions.size() <= 15 &&
+             (data.quizQuestions.size() == 0 || (
+               data.quizQuestions[0] is map &&
+               data.quizQuestions[0].question is string &&
+               data.quizQuestions[0].options is list &&
+               data.quizQuestions[0].correctIndex is int
+             )) &&
+             data.difficulty in ['CO_BAN', 'KHA', 'NANG_CAO'] &&
+             data.targetGoalTag is string && data.targetGoalTag.size() <= 120 &&
+             data.lastScorePercent is int && data.lastScorePercent >= -1 && data.lastScorePercent <= 100;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.sender in ['USER', 'TUTOR'] &&
+             data.subjectTag is string && data.subjectTag.size() <= 60 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 12000;
+    }
+
+    // --- COLLECTION RULES ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'targetGoal', 'weeklyTargetMinutes', 'reminderEnabled', 'reminderHour', 'reminderMinute', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'targetGoal', 'weeklyTargetMinutes', 'reminderEnabled', 'reminderHour', 'reminderMinute', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidStudentProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidStudentProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'targetGoal', 'weeklyTargetMinutes', 'reminderEnabled', 'reminderHour', 'reminderMinute', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 1. Timetable Slots
+      match /timetable/{slotId} {
+        allow get: if isOwner(userId) && isValidId(slotId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(slotId) &&
+                         incoming().keys().hasAll(['userId', 'dayOfWeek', 'period', 'startTime', 'endTime', 'subject', 'topicNote', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'dayOfWeek', 'period', 'startTime', 'endTime', 'subject', 'topicNote', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampsOnCreate(incoming()) &&
+                         isValidTimetableSlot(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(slotId) &&
+                         isValidTimetableSlot(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampsOnUpdate(incoming(), existing()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['dayOfWeek', 'period', 'startTime', 'endTime', 'subject', 'topicNote', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(slotId);
+      }
+
+      // 2. Homework Tasks
+      match /homework/{homeworkId} {
+        allow get: if isOwner(userId) && isValidId(homeworkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(homeworkId) &&
+                         incoming().keys().hasAll(['userId', 'subject', 'title', 'description', 'dueDateLabel', 'dueEpochMs', 'priority', 'completed', 'reminderScheduled', 'estimatedMinutes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'subject', 'title', 'description', 'dueDateLabel', 'dueEpochMs', 'priority', 'completed', 'reminderScheduled', 'estimatedMinutes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampsOnCreate(incoming()) &&
+                         isValidHomeworkTask(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(homeworkId) &&
+                         isValidHomeworkTask(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampsOnUpdate(incoming(), existing()) && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['reminderScheduled', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'title', 'description', 'dueDateLabel', 'dueEpochMs', 'priority', 'completed', 'reminderScheduled', 'estimatedMinutes', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(homeworkId);
+      }
+
+      // 3. Study Logs
+      match /studyLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'subject', 'activityType', 'title', 'scorePercent', 'durationMinutes', 'dateKey', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'subject', 'activityType', 'title', 'scorePercent', 'durationMinutes', 'dateKey', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampsOnCreate(incoming()) &&
+                         isValidStudyLog(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         isValidStudyLog(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampsOnUpdate(incoming(), existing()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'activityType', 'title', 'scorePercent', 'durationMinutes', 'dateKey', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      // 4. Study Materials & Practice Quizzes
+      match /materials/{materialId} {
+        allow get: if isOwner(userId) && isValidId(materialId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(materialId) &&
+                         incoming().keys().hasAll(['userId', 'subject', 'materialType', 'title', 'summary', 'contentBody', 'quizQuestions', 'difficulty', 'targetGoalTag', 'lastScorePercent', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'subject', 'materialType', 'title', 'summary', 'contentBody', 'quizQuestions', 'difficulty', 'targetGoalTag', 'lastScorePercent', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampsOnCreate(incoming()) &&
+                         isValidStudyMaterial(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(materialId) &&
+                         isValidStudyMaterial(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampsOnUpdate(incoming(), existing()) && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['lastScorePercent', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'materialType', 'title', 'summary', 'contentBody', 'quizQuestions', 'difficulty', 'targetGoalTag', 'lastScorePercent', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(materialId);
+      }
+
+      // 5. AI Tutor Chat Messages
+      match /chatMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'sender', 'subjectTag', 'text', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'sender', 'subjectTag', 'text', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampsOnCreate(incoming()) &&
+                         isValidChatMessage(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         isValidChatMessage(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampsOnUpdate(incoming(), existing()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['text', 'subjectTag', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+    }
+  }
+}

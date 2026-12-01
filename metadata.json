@@ -1,0 +1,6 @@
+{
+  "name": "Gia Sư Lớp 6",
+  "description": "Ứng dụng hỗ trợ học tập và gia sư cá nhân AI cho học sinh lớp 6 với thời khoá biểu, nhắc nhở bài tập, biểu đồ năng lực, bài giảng ôn luyện và chatbot 24/7.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
